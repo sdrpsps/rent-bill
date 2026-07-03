@@ -36,7 +36,7 @@ describe("provider factory", () => {
     const status = getVisionProviderStatus(
       config({
         qwenApiKey: "",
-        qwenBaseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1"
+        qwenBaseUrl: "https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
       })
     );
 

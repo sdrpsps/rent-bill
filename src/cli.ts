@@ -4,15 +4,18 @@ import { hashFile } from "./domain/hash.js";
 import { formatCny, parseYuanAmount } from "./domain/money.js";
 import { assertMonth } from "./domain/date.js";
 import { toJsonFailure } from "./domain/result.js";
-import { BillTypeSchema, ManualBillItemInputSchema } from "./domain/schemas.js";
+import { BillTypeSchema, ManualBillItemInputSchema, type ExtractedBill } from "./domain/schemas.js";
 import {
   createBillItem,
   createManualBillItem,
+  deleteBillItemById,
+  deleteBillItemByImageHash,
   findBillItemsByMonth,
   findDuplicateByImageHash
 } from "./db/billItemRepository.js";
 import { getMonthlySummary } from "./services/summaryService.js";
 import { createVisionProvider, getVisionProviderStatus } from "./providers/providerFactory.js";
+import { VisionProviderError } from "./providers/visionProvider.js";
 import { renderMonthlyBillPng } from "./renderer/monthlyBillRenderer.js";
 
 type JsonValue = unknown;
@@ -26,6 +29,41 @@ function requiredString(value: unknown, name: string): string {
     throw new Error(`${name} is required`);
   }
   return value;
+}
+
+function optionalString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() !== "" ? value : undefined;
+}
+
+function validateImageUrl(imageUrl: string): string {
+  const parsed = new URL(imageUrl);
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("imageUrl must be an http(s) URL");
+  }
+  return imageUrl;
+}
+
+function providerFailureCandidate(input: {
+  error: unknown;
+  hint?: string;
+  preferredMonth?: string;
+}): Record<string, unknown> {
+  const failure = toJsonFailure(input.error);
+  return {
+    type: "other",
+    label: "待人工确认账单",
+    amount: 0,
+    currency: "CNY",
+    month: input.preferredMonth,
+    chargeMonth: input.preferredMonth,
+    source: "vision-provider",
+    sourceType: "unknown",
+    rawText: input.hint,
+    confidence: 0,
+    needsReview: true,
+    reviewReason: `视觉模型调用失败：${failure.error}`,
+    providerError: failure
+  };
 }
 
 function summarizeBillForOutput(bill: {
@@ -84,20 +122,27 @@ export function buildProgram(): Command {
     .command("add")
     .description("extract one screenshot and save a confident bill item")
     .requiredOption("--house-id <houseId>")
-    .requiredOption("--image <imagePath>")
+    .option("--image <imagePath>", "local image path")
+    .option("--image-url <imageUrl>", "remote http(s) image URL")
     .option("--hint <hint>")
     .option("--preferred-month <month>")
     .action(async options => {
       const houseId = requiredString(options.houseId, "houseId");
-      const imagePath = requiredString(options.image, "image");
+      const imagePath = optionalString(options.image);
+      const imageUrl = optionalString(options.imageUrl);
       const preferredMonth = options.preferredMonth ? assertMonth(options.preferredMonth) : undefined;
 
-      if (!existsSync(imagePath)) {
+      if ((imagePath ? 1 : 0) + (imageUrl ? 1 : 0) !== 1) {
+        throw new Error("exactly one of --image or --image-url is required");
+      }
+
+      if (imagePath && !existsSync(imagePath)) {
         throw new Error(`image does not exist: ${imagePath}`);
       }
 
-      const imageHash = await hashFile(imagePath);
-      const duplicate = await findDuplicateByImageHash(houseId, imageHash);
+      const normalizedImageUrl = imageUrl ? validateImageUrl(imageUrl) : undefined;
+      const imageHash = imagePath ? await hashFile(imagePath) : undefined;
+      const duplicate = imageHash ? await findDuplicateByImageHash(houseId, imageHash) : null;
       if (duplicate) {
         printJson({
           ok: true,
@@ -108,12 +153,32 @@ export function buildProgram(): Command {
         return;
       }
 
-      const provider = createVisionProvider();
-      const extracted = await provider.extractBillFromImage({
-        imagePath,
-        hint: options.hint,
-        preferredMonth
-      });
+      let extracted: ExtractedBill;
+      try {
+        const provider = createVisionProvider();
+        extracted = await provider.extractBillFromImage({
+          imagePath,
+          imageUrl: normalizedImageUrl,
+          hint: options.hint,
+          preferredMonth
+        });
+      } catch (error) {
+        if (!(error instanceof VisionProviderError)) {
+          throw error;
+        }
+
+        printJson({
+          ok: false,
+          needsReview: true,
+          message: "视觉模型调用失败，请检查当前识别服务配置或改用 add-manual 人工录入。",
+          candidate: providerFailureCandidate({
+            error,
+            hint: options.hint,
+            preferredMonth
+          })
+        });
+        return;
+      }
 
       if (extracted.needsReview) {
         printJson({
@@ -128,7 +193,7 @@ export function buildProgram(): Command {
       const bill = await createBillItem({
         ...extracted,
         houseId,
-        imagePath,
+        imagePath: imagePath ?? normalizedImageUrl,
         imageHash
       });
 
@@ -151,6 +216,41 @@ export function buildProgram(): Command {
         model: status.model,
         configured: status.configured,
         missingEnv: status.missingEnv
+      });
+    });
+
+  program
+    .command("delete")
+    .description("delete one bill item by id or by local image hash")
+    .option("--id <billId>", "bill item id")
+    .option("--house-id <houseId>", "house id, required with --image")
+    .option("--image <imagePath>", "local image path used to find the duplicate hash")
+    .action(async options => {
+      const id = optionalString(options.id);
+      const imagePath = optionalString(options.image);
+      const houseId = optionalString(options.houseId);
+
+      if (id && (imagePath || houseId)) {
+        throw new Error("use either --id or --house-id with --image, not both");
+      }
+
+      if (!id && (!houseId || !imagePath)) {
+        throw new Error("delete requires --id or both --house-id and --image");
+      }
+
+      if (imagePath && !existsSync(imagePath)) {
+        throw new Error(`image does not exist: ${imagePath}`);
+      }
+
+      const deleted = id
+        ? await deleteBillItemById(id)
+        : await deleteBillItemByImageHash(requiredString(houseId, "houseId"), await hashFile(requiredString(imagePath, "image")));
+
+      printJson({
+        ok: true,
+        deleted: Boolean(deleted),
+        billId: deleted?.id,
+        bill: deleted ? summarizeBillForOutput(deleted) : undefined
       });
     });
 

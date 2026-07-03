@@ -1,5 +1,6 @@
-import { readFile, readFileSync } from "node:fs";
-import { extname, resolve } from "node:path";
+import { readFile } from "node:fs";
+import { stat } from "node:fs/promises";
+import { extname } from "node:path";
 import { basename } from "node:path";
 import { promisify } from "node:util";
 import { z } from "zod";
@@ -7,12 +8,14 @@ import { ExtractedBillSchema, type BillType, type ExtractedBill } from "../domai
 import { parseYuanAmount } from "../domain/money.js";
 
 const readFileAsync = promisify(readFile);
+const maxBase64ImageBytes = 10 * 1024 * 1024;
 
 export const visionProviderNames = ["qwen", "gemini", "mock"] as const;
 export type VisionProviderName = (typeof visionProviderNames)[number];
 
 export type ExtractBillInput = {
-  imagePath: string;
+  imagePath?: string;
+  imageUrl?: string;
   hint?: string;
   preferredMonth?: string;
 };
@@ -57,17 +60,14 @@ export function parseVisionProviderName(value: string): VisionProviderName {
   return result.data;
 }
 
-export function renderExtractionPrompt(input: {
+export function renderExtractionContext(input: {
   hint?: string;
   preferredMonth?: string;
 }): string {
-  const template = readFileSync(resolve(process.cwd(), "prompts", "gemini-bill-extraction.md"), "utf8");
-  const hint = [input.hint, input.preferredMonth ? `Preferred month: ${input.preferredMonth}` : undefined]
+  const context = [input.hint ? `User hint: ${input.hint}` : undefined, input.preferredMonth ? `Preferred month: ${input.preferredMonth}` : undefined]
     .filter(Boolean)
     .join("\n");
-
-  const prompt = template.replace("{{hint}}", hint || "(none)");
-  return `${prompt}\n\nReturn valid JSON only.`;
+  return context || "Extract the bill item from the image.";
 }
 
 export function parseExtractedBillJson(text: string, provider: VisionProviderName): ExtractedBill {
@@ -111,8 +111,39 @@ export async function readImageAsBase64(imagePath: string): Promise<string> {
 }
 
 export async function readImageAsDataUrl(imagePath: string): Promise<string> {
+  const file = await stat(imagePath);
+  const estimatedBase64Bytes = Math.ceil(file.size / 3) * 4;
+  if (estimatedBase64Bytes > maxBase64ImageBytes) {
+    throw new VisionProviderError(
+      "Local image is too large for OpenAI-compatible Base64 upload. Use --image-url with an OSS/public HTTPS URL or compress the image below 7 MB.",
+      "VISION_IMAGE_TOO_LARGE_FOR_BASE64",
+      undefined,
+      {
+        imagePath,
+        fileBytes: file.size,
+        estimatedBase64Bytes,
+        maxBase64ImageBytes
+      }
+    );
+  }
+
   const base64 = await readImageAsBase64(imagePath);
   return `data:${mimeTypeForImagePath(imagePath)};base64,${base64}`;
+}
+
+export async function resolveImageUrlForProvider(input: ExtractBillInput): Promise<string> {
+  if (input.imageUrl) {
+    return input.imageUrl;
+  }
+
+  if (input.imagePath) {
+    return readImageAsDataUrl(input.imagePath);
+  }
+
+  throw new VisionProviderError(
+    "Either imagePath or imageUrl is required.",
+    "VISION_IMAGE_INPUT_REQUIRED"
+  );
 }
 
 const typeLabels: Record<BillType, string> = {
@@ -161,7 +192,8 @@ export class MockVisionProvider implements VisionProvider {
   readonly model = "mock";
 
   async extractBillFromImage(input: ExtractBillInput): Promise<ExtractedBill> {
-    const context = `${input.hint ?? ""} ${basename(input.imagePath)}`;
+    const imageName = input.imagePath ? basename(input.imagePath) : input.imageUrl ?? "";
+    const context = `${input.hint ?? ""} ${imageName}`;
     const type = inferType(context);
     const month = inferMonth(context, input.preferredMonth);
     const amount = inferAmount(context);

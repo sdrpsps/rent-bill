@@ -74,7 +74,7 @@ export const ExtractedBillSchema = z.object({
   note: z.string().trim().min(1).optional(),
   rawText: z.string().optional(),
   confidence: z.number().min(0).max(1),
-  needsReview: z.boolean().optional(),
+  needsReview: z.boolean(),
   reviewReason: z.string().trim().min(1).optional()
 }).strict();
 

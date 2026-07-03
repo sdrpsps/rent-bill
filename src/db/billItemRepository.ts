@@ -125,3 +125,35 @@ export async function findDuplicateByImageHash(
 
   return item ? mapBillItem(item) : null;
 }
+
+export async function deleteBillItemById(id: string): Promise<BillItem | null> {
+  const item = await prisma.billItem.findUnique({
+    where: { id }
+  });
+
+  if (!item) {
+    return null;
+  }
+
+  await prisma.billItem.delete({
+    where: { id }
+  });
+
+  return mapBillItem(item);
+}
+
+export async function deleteBillItemByImageHash(
+  houseId: string,
+  imageHash: string
+): Promise<BillItem | null> {
+  const item = await findDuplicateByImageHash(houseId, imageHash);
+  if (!item) {
+    return null;
+  }
+
+  await prisma.billItem.delete({
+    where: { id: item.id }
+  });
+
+  return item;
+}

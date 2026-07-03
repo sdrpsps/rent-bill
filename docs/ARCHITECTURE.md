@@ -34,7 +34,8 @@ Responsible for converting one bill screenshot into structured JSON.
 
 Inputs:
 
-- `imagePath`
+- `imagePath` for local files, converted to base64 data URLs
+- `imageUrl` for HTTP(S) image URLs that Bailian can fetch
 - optional `hint`
 - optional `preferredMonth`
 

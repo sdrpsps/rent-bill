@@ -1,9 +1,10 @@
 import OpenAI from "openai";
+import { getExtractedBillResponseFormat } from "../domain/extractedBillJsonSchema.js";
 import type { ExtractedBill } from "../domain/schemas.js";
 import {
   parseExtractedBillJson,
-  readImageAsDataUrl,
-  renderExtractionPrompt,
+  resolveImageUrlForProvider,
+  renderExtractionContext,
   VisionProviderError,
   type ExtractBillInput,
   type VisionProvider
@@ -21,8 +22,9 @@ export type QwenChatClient = {
             | { type: "image_url"; image_url: { url: string } }
           >;
         }>;
-        response_format: { type: "json_object" };
+        response_format: ReturnType<typeof getExtractedBillResponseFormat>;
         temperature: number;
+        enable_thinking: false;
       }): Promise<{
         choices: Array<{
           message?: {
@@ -41,6 +43,29 @@ export type QwenVisionProviderOptions = {
   client?: QwenChatClient;
 };
 
+export function normalizeQwenBaseUrl(baseUrl: string): string {
+  return baseUrl
+    .trim()
+    .replace(/\/+$/, "")
+    .replace(/\/chat\/completions$/i, "");
+}
+
+function qwenRequestFailureDetails(error: unknown): Record<string, unknown> {
+  if (error instanceof Error) {
+    const status = "status" in error ? error.status : undefined;
+    const code = "code" in error ? error.code : undefined;
+    const requestId = "request_id" in error ? error.request_id : undefined;
+    return {
+      message: error.message,
+      ...(typeof status === "number" || typeof status === "string" ? { status } : {}),
+      ...(typeof code === "string" ? { code } : {}),
+      ...(typeof requestId === "string" ? { requestId } : {})
+    };
+  }
+
+  return { message: String(error) };
+}
+
 export class QwenVisionProvider implements VisionProvider {
   readonly provider = "qwen";
   readonly model: string;
@@ -52,27 +77,14 @@ export class QwenVisionProvider implements VisionProvider {
       options.client ??
       new OpenAI({
         apiKey: options.apiKey,
-        baseURL: options.baseUrl
+        baseURL: normalizeQwenBaseUrl(options.baseUrl)
       });
   }
 
   async extractBillFromImage(input: ExtractBillInput): Promise<ExtractedBill> {
-    const prompt = renderExtractionPrompt(input);
-    const imageUrl = await readImageAsDataUrl(input.imagePath);
-    const response = await this.client.chat.completions.create({
-      model: this.model,
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: prompt },
-            { type: "image_url", image_url: { url: imageUrl } }
-          ]
-        }
-      ],
-      response_format: { type: "json_object" },
-      temperature: 0
-    });
+    const context = renderExtractionContext(input);
+    const imageUrl = await resolveImageUrlForProvider(input);
+    const response = await this.createCompletion(context, imageUrl);
 
     const content = response.choices[0]?.message?.content;
     if (!content) {
@@ -84,5 +96,42 @@ export class QwenVisionProvider implements VisionProvider {
     }
 
     return parseExtractedBillJson(content, this.provider);
+  }
+
+  private async createCompletion(context: string, imageUrl: string): Promise<{
+    choices: Array<{
+      message?: {
+        content?: string | null;
+      };
+    }>;
+  }> {
+    try {
+      return await this.client.chat.completions.create({
+        model: this.model,
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "image_url", image_url: { url: imageUrl } },
+              { type: "text", text: context }
+            ]
+          }
+        ],
+        response_format: getExtractedBillResponseFormat(),
+        temperature: 0,
+        enable_thinking: false
+      });
+    } catch (error) {
+      if (error instanceof VisionProviderError) {
+        throw error;
+      }
+
+      throw new VisionProviderError(
+        "Qwen vision request failed. Check QWEN_BASE_URL workspace/region, QWEN_API_KEY region, model permission, and image upload limits.",
+        "VISION_PROVIDER_REQUEST_FAILED",
+        this.provider,
+        qwenRequestFailureDetails(error)
+      );
+    }
   }
 }

@@ -30,8 +30,8 @@ export function getConfig(): AppConfig {
   return {
     databaseUrl,
     visionProvider: process.env.VISION_PROVIDER ?? "qwen",
-    qwenApiKey: process.env.QWEN_API_KEY,
-    qwenBaseUrl: process.env.QWEN_BASE_URL ?? "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    qwenApiKey: process.env.QWEN_API_KEY ?? process.env.DASHSCOPE_API_KEY,
+    qwenBaseUrl: process.env.QWEN_BASE_URL ?? "https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
     qwenModel: process.env.QWEN_MODEL ?? "qwen3.6-plus",
     geminiApiKey: process.env.GEMINI_API_KEY,
     geminiModel: process.env.GEMINI_MODEL ?? "gemini-2.5-flash",

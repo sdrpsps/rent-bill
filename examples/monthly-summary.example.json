@@ -11,7 +11,7 @@
       "id": "manual-rent",
       "type": "rent",
       "label": "5月房租",
-      "amount": 3200,
+      "amount": 1500,
       "currency": "CNY",
       "billingMonth": "2026-05",
       "sourceType": "manual"

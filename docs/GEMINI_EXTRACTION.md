@@ -23,19 +23,52 @@ Use `QWEN_MODEL` for the concrete Qwen model name; provider code must pass the c
 Do not hardcode the provider or model in many files. Centralize them in config.
 
 ## Input Method
-For Qwen, send inline base64 data URLs in OpenAI-compatible message content:
+For Qwen, always use OpenAI-compatible `image_url` message content. The value can be either a base64 data URL created from a local file or a remote HTTP(S) image URL:
 
 ```ts
 content: [
-  { type: "text", text: prompt },
-  { type: "image_url", image_url: { url: "data:image/jpeg;base64,..." } }
+  { type: "image_url", image_url: { url: "data:image/jpeg;base64,..." } },
+  { type: "text", text: context }
 ]
 ```
 
-The local MVP accepts JPEG, PNG, and WEBP images.
+```ts
+content: [
+  { type: "image_url", image_url: { url: "https://example.com/electricity.jpg" } },
+  { type: "text", text: context }
+]
+```
+
+The local MVP accepts JPEG, PNG, and WEBP files through `--image`, converts them to base64 data URLs, and sends those to Qwen. `--image-url` is also supported for HTTP(S) URLs that Bailian can fetch.
+
+Prefer local files for CLI testing, privacy-sensitive bills, and WeChat/Hermes-style uploads. Prefer remote URLs when the image is already stored in OSS or another stable HTTPS location.
+
+Do not send a local filesystem path such as `./data/uploads/electricity.jpg` as the model image URL; the API cannot read the caller's local disk.
 
 ## Output Method
-For Qwen, request `response_format: { type: "json_object" }`. The prompt must include the word `JSON`, because Qwen JSON Mode requires it.
+Provider output structure is controlled by `schemas/extracted-bill.schema.json`, not prompt text.
+
+For Qwen, request structured output with:
+
+```ts
+response_format: {
+  type: "json_schema",
+  json_schema: {
+    name: "extracted_bill",
+    schema: extractedBillJsonSchema,
+    strict: true
+  }
+}
+```
+
+For Gemini, request structured output with:
+
+```ts
+config: {
+  responseMimeType: "application/json",
+  responseJsonSchema: extractedBillJsonSchema
+}
+```
 
 Validate every parsed model response with `ExtractedBillSchema` locally.
 
@@ -63,6 +96,16 @@ Return a structured `needsReview` extraction when:
 - Bill type is ambiguous.
 
 Do not silently save uncertain data.
+
+## Troubleshooting Qwen Calls
+
+When the CLI reports a 403 or a premature-close fetch error from `/compatible-mode/v1/chat/completions`, treat it as a provider configuration or endpoint issue before changing extraction logic:
+
+- Verify `QWEN_API_KEY` belongs to the same Bailian/DashScope environment as the endpoint.
+- Verify `QWEN_BASE_URL` exactly matches the base URL shown in the Bailian model documentation.
+- Verify `QWEN_MODEL` supports image input.
+- If using `--image-url`, make sure the URL is public or signed and reachable by Bailian.
+- If using `--image`, the CLI sends a base64 data URL; the local path itself is not sent to Qwen.
 
 ## Calibration Rule
 
@@ -93,6 +136,6 @@ export type VisionProvider = {
 
 ## Implementation Notes
 - Use MIME detection based on file extension or file signature.
-- Keep prompts in `prompts/gemini-bill-extraction.md` until the prompt file is renamed in a later cleanup.
+- Keep output structure in `schemas/extracted-bill.schema.json`; prompts should not define output shape.
 - Redact sensitive text in logs.
 - Store raw text only if useful for debugging and never render sensitive account/address fields by default.

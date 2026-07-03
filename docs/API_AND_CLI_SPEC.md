@@ -25,7 +25,20 @@ Extract one bill screenshot and save it if confident.
 
 ```bash
 pnpm bill add --house-id apt-001 --image ./data/uploads/electricity.jpg --hint "6月电费"
+pnpm bill add --house-id apt-001 --image-url "https://example.com/electricity.jpg" --hint "6月电费"
 ```
+
+Exactly one of `--image` or `--image-url` is required.
+
+- `--image` accepts a local JPEG/PNG/WEBP file. The CLI reads the file and sends Qwen an `image_url.url` value like `data:image/jpeg;base64,...`; the local file path is never sent to Qwen as a path.
+- `--image-url` accepts an HTTP(S) image URL and passes it through as `image_url.url`. The URL must be reachable by Alibaba Model Studio / Bailian, so local network URLs and expired private links are not suitable.
+
+Recommended usage:
+
+- Prefer `--image` for local testing, privacy-sensitive bills, and WeChat/Hermes flows where the bot receives a file.
+- Prefer `--image-url` when the image is already uploaded to OSS or another stable HTTPS location.
+
+If Qwen returns a 403 or a premature-close fetch error, first verify that `QWEN_API_KEY`, `QWEN_BASE_URL`, and `QWEN_MODEL` match the exact invocation information shown by the Bailian console for that model. The base URL can differ between Bailian workspace endpoints and DashScope-compatible endpoints; use the endpoint shown in your model documentation.
 
 ## Command: provider-info
 
@@ -44,6 +57,27 @@ Successful stdout:
   "model": "qwen3.6-plus",
   "configured": false,
   "missingEnv": ["QWEN_API_KEY", "QWEN_BASE_URL"]
+}
+```
+
+## Command: delete
+
+Delete one stored bill item before re-testing image extraction. This removes the duplicate record so the next `add --image` call invokes the active vision provider again.
+
+```bash
+pnpm bill delete --house-id apt-001 --image ./data/uploads/electricity.jpg
+pnpm bill delete --id clx...
+```
+
+Use either `--id`, or both `--house-id` and `--image`. The image form hashes the local file and deletes only the item matching that house ID and image hash.
+
+Successful stdout:
+
+```json
+{
+  "ok": true,
+  "deleted": true,
+  "billId": "clx..."
 }
 ```
 
@@ -85,10 +119,10 @@ Needs review stdout:
 Add a known bill item without model extraction. Useful for rent.
 
 ```bash
-pnpm bill add-manual --house-id apt-001 --month 2026-06 --type rent --label 房租 --amount 3200
+pnpm bill add-manual --house-id apt-001 --month 2026-06 --type rent --label 房租 --amount 1500
 ```
 
-`--amount` accepts RMB yuan input, such as `3200` or `1886.09`. Public JSON uses yuan decimal fields (`amount`, `totalAmount`), not cent fields.
+`--amount` accepts RMB yuan input, such as `1500` or `1886.09`. Public JSON uses yuan decimal fields (`amount`, `totalAmount`), not cent fields.
 
 Rent is the default recurring monthly charge. Non-rent fees such as water, electricity, gas, parking, and property management are only included when provided by receipt, screenshot, or manual entry.
 

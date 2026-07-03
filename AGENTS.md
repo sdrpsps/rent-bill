@@ -44,9 +44,12 @@ Vision extraction must:
 
 - Accept local JPEG/PNG/WEBP images.
 - Prefer inline base64 image input for the local MVP.
-- For Qwen, use the OpenAI-compatible Chat Completions API with image input as `image_url` data URLs.
-- For Qwen, request `response_format: { type: "json_object" }` and ensure the prompt includes the word `JSON`.
-- Validate parsed output locally with Zod even if the model was asked for structured output.
+- Also support HTTP(S) image URLs for images already hosted on OSS or another URL that Bailian can fetch.
+- For Qwen, use the OpenAI-compatible Chat Completions API with image input as `image_url`; local files become data URLs and remote images stay as HTTP(S) URLs.
+- For Qwen, request structured output with `response_format: { type: "json_schema", json_schema: ... }` using `schemas/extracted-bill.schema.json` as the response contract.
+- For Gemini, request structured output with `responseJsonSchema` using `schemas/extracted-bill.schema.json` as the response contract.
+- Do not rely on extraction prompts to describe output shape; the JSON Schema is the single output-structure standard.
+- Validate parsed output locally with Zod even if the provider was given the JSON Schema.
 - Never invent unavailable fields.
 - Set `needsReview: true` when type, month, or amount is uncertain.
 
@@ -117,7 +120,10 @@ Implement or preserve these commands:
 
 ```bash
 pnpm bill add --house-id apt-001 --image ./data/uploads/electricity.jpg --hint "6月电费"
-pnpm bill add-manual --house-id apt-001 --month 2026-06 --type rent --label 房租 --amount 3200
+pnpm bill add --house-id apt-001 --image-url "https://example.com/electricity.jpg" --hint "6月电费"
+pnpm bill delete --house-id apt-001 --image ./data/uploads/electricity.jpg
+pnpm bill delete --id clx...
+pnpm bill add-manual --house-id apt-001 --month 2026-06 --type rent --label 房租 --amount 1500
 pnpm bill list --house-id apt-001 --month 2026-06
 pnpm bill render --house-id apt-001 --house-name "Apt 302" --month 2026-06
 ```
@@ -166,7 +172,7 @@ Before considering the MVP done:
 - Keep modules small and pure where possible.
 - Use explicit return types for public service functions.
 - Avoid global mutable state except initialized clients.
-- Keep prompt text in `prompts/`, not inline across many files.
+- Keep provider output structure in JSON Schema, not prompt text.
 - Add comments only where they clarify non-obvious behavior.
 
 ## Security and Privacy
