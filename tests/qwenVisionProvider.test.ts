@@ -81,6 +81,74 @@ describe("Qwen vision provider", () => {
     });
   });
 
+  it("can request and parse multiple bill items from one screenshot", async () => {
+    const imagePath = createImageFixture();
+    let capturedRequest: Awaited<Parameters<QwenChatClient["chat"]["completions"]["create"]>[0]> | undefined;
+    const client: QwenChatClient = {
+      chat: {
+        completions: {
+          create: async input => {
+            capturedRequest = input;
+            return {
+              choices: [
+                {
+                  message: {
+                    content: JSON.stringify({
+                      items: [
+                        {
+                          type: "water",
+                          label: "水费",
+                          chargeMonth: "2026-06",
+                          amount: 11.07,
+                          currency: "CNY",
+                          confidence: 0.91,
+                          needsReview: false
+                        },
+                        {
+                          type: "parking",
+                          label: "车位费",
+                          chargeMonth: "2026-06",
+                          amount: 10,
+                          currency: "CNY",
+                          confidence: 0.88,
+                          needsReview: false
+                        }
+                      ]
+                    })
+                  }
+                }
+              ]
+            };
+          }
+        }
+      }
+    };
+
+    const provider = new QwenVisionProvider({
+      apiKey: "test-key",
+      baseUrl: "https://workspace.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
+      model: "qwen3.6-plus",
+      client
+    });
+    const result = await provider.extractBillsFromImage({ imagePath });
+
+    expect(result.items.map(item => item.type)).toEqual(["water", "parking"]);
+    expect(capturedRequest?.response_format.json_schema.name).toBe("extracted_bill_batch");
+    expect(capturedRequest?.response_format.json_schema.schema).toMatchObject({
+      title: "ExtractedBillBatch",
+      additionalProperties: false,
+      properties: {
+        shared: {
+          additionalProperties: false
+        }
+      }
+    });
+    expect(capturedRequest?.messages[0]?.content[1]).toMatchObject({
+      type: "text",
+      text: "Extract all bill items from the image. Use shared for fields that apply to the whole screenshot or receipt."
+    });
+  });
+
   it("raises a controlled schema validation error for invalid model JSON", async () => {
     const imagePath = createImageFixture();
     const client: QwenChatClient = {

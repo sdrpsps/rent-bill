@@ -9,7 +9,8 @@ describe("database schema", () => {
     expect(schema).toContain("model BillItem");
     expect(schema).toContain("amount       Float");
     expect(schema).not.toContain("amountCents");
-    expect(schema).toContain("@@unique([houseId, imageHash])");
+    expect(schema).toContain("@@index([houseId, imageHash])");
+    expect(schema).not.toContain("@@unique([houseId, imageHash])");
     expect(schema).not.toMatch(/splitCount|perPerson|roommates|sharedBy|payerCount|amountPerPerson|costSharing/i);
   });
 });

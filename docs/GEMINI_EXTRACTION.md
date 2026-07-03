@@ -46,7 +46,7 @@ Prefer local files for CLI testing, privacy-sensitive bills, and WeChat/Hermes-s
 Do not send a local filesystem path such as `./data/uploads/electricity.jpg` as the model image URL; the API cannot read the caller's local disk.
 
 ## Output Method
-Provider output structure is controlled by `schemas/extracted-bill.schema.json`, not prompt text.
+Provider output structure is controlled by JSON Schema, not prompt text. Single-item extraction uses `schemas/extracted-bill.schema.json`; multi-item extraction uses a batch contract with optional receipt-level `shared` fields and `items` entries that follow the same single-item schema.
 
 For Qwen, request structured output with:
 
@@ -61,16 +61,56 @@ response_format: {
 }
 ```
 
+For Qwen multi-item extraction, request the batch response format:
+
+```ts
+response_format: {
+  type: "json_schema",
+  json_schema: {
+    name: "extracted_bill_batch",
+    schema: extractedBillBatchJsonSchema,
+    strict: true
+  }
+}
+```
+
 For Gemini, request structured output with:
 
 ```ts
 config: {
   responseMimeType: "application/json",
-  responseJsonSchema: extractedBillJsonSchema
+  responseJsonSchema: extractedBillJsonSchema,
+  temperature: 0
 }
 ```
 
 Validate every parsed model response with `ExtractedBillSchema` locally.
+Validate multi-item responses with `ExtractedBillBatchSchema` locally, while continuing to accept a single extracted bill object as a one-item batch for compatibility.
+
+Multi-item extraction may return shared receipt fields separately:
+
+```json
+{
+  "shared": {
+    "sourceType": "property_receipt",
+    "receiptDate": "2026-05-06",
+    "paymentDate": "2026-05-06",
+    "chargeMonth": "2026-05"
+  },
+  "items": [
+    {
+      "type": "water",
+      "label": "水费",
+      "amount": 11.07,
+      "currency": "CNY",
+      "confidence": 0.9,
+      "needsReview": false
+    }
+  ]
+}
+```
+
+The local normalizer merges `shared` fields into each item before persistence.
 
 The model must preserve distinct date/month concepts when visible:
 

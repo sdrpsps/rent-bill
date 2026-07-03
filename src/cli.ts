@@ -4,16 +4,19 @@ import { hashFile } from "./domain/hash.js";
 import { formatCny, parseYuanAmount } from "./domain/money.js";
 import { assertMonth } from "./domain/date.js";
 import { toJsonFailure } from "./domain/result.js";
-import { BillTypeSchema, ManualBillItemInputSchema, type ExtractedBill } from "./domain/schemas.js";
+import { BillTypeSchema, ManualBillItemInputSchema, type BillItem, type ExtractedBillBatch } from "./domain/schemas.js";
 import {
   createBillItem,
   createManualBillItem,
   deleteBillItemById,
-  deleteBillItemByImageHash,
+  deleteBillItemsByImageHash,
   findBillItemsByMonth,
-  findDuplicateByImageHash
+  findDuplicateBillItem,
+  updateBillItemsMissingSharedFields,
+  updateBillItemMissingFields
 } from "./db/billItemRepository.js";
 import { getMonthlySummary } from "./services/summaryService.js";
+import { inheritSharedExtractionFields } from "./services/extractionNormalizer.js";
 import { createVisionProvider, getVisionProviderStatus } from "./providers/providerFactory.js";
 import { VisionProviderError } from "./providers/visionProvider.js";
 import { renderMonthlyBillPng } from "./renderer/monthlyBillRenderer.js";
@@ -63,6 +66,37 @@ function providerFailureCandidate(input: {
     needsReview: true,
     reviewReason: `视觉模型调用失败：${failure.error}`,
     providerError: failure
+  };
+}
+
+function billItemFingerprint(input: {
+  month?: string;
+  billingMonth?: string;
+  chargeMonth?: string;
+  type: string;
+  label: string;
+  amount: number;
+  servicePeriodStart?: string;
+  servicePeriodEnd?: string;
+}): {
+  month: string;
+  billingMonth?: string;
+  chargeMonth?: string;
+  type: string;
+  label: string;
+  amount: number;
+  servicePeriodStart?: string;
+  servicePeriodEnd?: string;
+} {
+  return {
+    month: input.month ?? input.chargeMonth ?? input.billingMonth ?? "2000-01",
+    billingMonth: input.billingMonth,
+    chargeMonth: input.chargeMonth,
+    type: input.type,
+    label: input.label,
+    amount: input.amount,
+    servicePeriodStart: input.servicePeriodStart,
+    servicePeriodEnd: input.servicePeriodEnd
   };
 }
 
@@ -142,21 +176,11 @@ export function buildProgram(): Command {
 
       const normalizedImageUrl = imageUrl ? validateImageUrl(imageUrl) : undefined;
       const imageHash = imagePath ? await hashFile(imagePath) : undefined;
-      const duplicate = imageHash ? await findDuplicateByImageHash(houseId, imageHash) : null;
-      if (duplicate) {
-        printJson({
-          ok: true,
-          duplicate: true,
-          billId: duplicate.id,
-          bill: summarizeBillForOutput(duplicate)
-        });
-        return;
-      }
 
-      let extracted: ExtractedBill;
+      let extracted: ExtractedBillBatch;
       try {
         const provider = createVisionProvider();
-        extracted = await provider.extractBillFromImage({
+        extracted = await provider.extractBillsFromImage({
           imagePath,
           imageUrl: normalizedImageUrl,
           hint: options.hint,
@@ -175,33 +199,74 @@ export function buildProgram(): Command {
             error,
             hint: options.hint,
             preferredMonth
-          })
+          }),
+          candidates: [
+            providerFailureCandidate({
+              error,
+              hint: options.hint,
+              preferredMonth
+            })
+          ]
         });
         return;
       }
 
-      if (extracted.needsReview) {
+      extracted = inheritSharedExtractionFields(extracted);
+      const reviewCandidates = extracted.items.filter(item => item.needsReview);
+      const confidentCandidates = extracted.items.filter(item => !item.needsReview);
+      const savedBills: BillItem[] = [];
+      const duplicateBills: BillItem[] = [];
+
+      for (const item of confidentCandidates) {
+        const billInput = {
+          ...item,
+          houseId,
+          imagePath: imagePath ?? normalizedImageUrl,
+          imageHash
+        };
+        const duplicate =
+          imageHash
+            ? await findDuplicateBillItem(houseId, imageHash, billItemFingerprint(item))
+            : null;
+
+        if (duplicate) {
+          duplicateBills.push(await updateBillItemMissingFields(duplicate, billInput));
+          continue;
+        }
+
+        const bill = await createBillItem(billInput);
+        savedBills.push(bill);
+      }
+
+      if (savedBills.length === 0 && duplicateBills.length === 0 && reviewCandidates.length > 0) {
         printJson({
           ok: false,
           needsReview: true,
           message: "账单金额、月份或类型不确定，请人工确认。",
-          candidate: extracted
+          candidate: reviewCandidates.length === 1 ? reviewCandidates[0] : undefined,
+          candidates: reviewCandidates
         });
         return;
       }
 
-      const bill = await createBillItem({
-        ...extracted,
-        houseId,
-        imagePath: imagePath ?? normalizedImageUrl,
-        imageHash
-      });
+      const bills = await updateBillItemsMissingSharedFields([...savedBills, ...duplicateBills]);
+      const singleBill = bills.length === 1 ? bills[0] : undefined;
 
       printJson({
-        ok: true,
-        billId: bill.id,
-        message: `已保存 ${bill.month} ${bill.label} ${formatCny(bill.amount)}`,
-        bill: summarizeBillForOutput(bill)
+        ok: reviewCandidates.length === 0,
+        needsReview: reviewCandidates.length > 0 || undefined,
+        billId: singleBill?.id,
+        bill: singleBill ? summarizeBillForOutput(singleBill) : undefined,
+        billIds: bills.map(bill => bill.id),
+        bills: bills.map(summarizeBillForOutput),
+        savedCount: savedBills.length,
+        duplicateCount: duplicateBills.length,
+        reviewCount: reviewCandidates.length,
+        candidates: reviewCandidates.length > 0 ? reviewCandidates : undefined,
+        message:
+          reviewCandidates.length > 0
+            ? `已保存 ${savedBills.length} 项，${reviewCandidates.length} 项需要人工确认。`
+            : `已保存 ${savedBills.length} 项，跳过 ${duplicateBills.length} 项重复账单。`
       });
     });
 
@@ -221,7 +286,7 @@ export function buildProgram(): Command {
 
   program
     .command("delete")
-    .description("delete one bill item by id or by local image hash")
+    .description("delete one bill item by id or all local-image items by image hash")
     .option("--id <billId>", "bill item id")
     .option("--house-id <houseId>", "house id, required with --image")
     .option("--image <imagePath>", "local image path used to find the duplicate hash")
@@ -242,15 +307,19 @@ export function buildProgram(): Command {
         throw new Error(`image does not exist: ${imagePath}`);
       }
 
-      const deleted = id
-        ? await deleteBillItemById(id)
-        : await deleteBillItemByImageHash(requiredString(houseId, "houseId"), await hashFile(requiredString(imagePath, "image")));
+      const deletedItems = id
+        ? [await deleteBillItemById(id)].filter(item => item !== null)
+        : await deleteBillItemsByImageHash(requiredString(houseId, "houseId"), await hashFile(requiredString(imagePath, "image")));
+      const singleDeleted = deletedItems.length === 1 ? deletedItems[0] : undefined;
 
       printJson({
         ok: true,
-        deleted: Boolean(deleted),
-        billId: deleted?.id,
-        bill: deleted ? summarizeBillForOutput(deleted) : undefined
+        deleted: deletedItems.length > 0,
+        deletedCount: deletedItems.length,
+        billId: singleDeleted?.id,
+        bill: singleDeleted ? summarizeBillForOutput(singleDeleted) : undefined,
+        billIds: deletedItems.map(item => item.id),
+        bills: deletedItems.map(summarizeBillForOutput)
       });
     });
 

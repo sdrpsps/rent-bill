@@ -43,7 +43,7 @@ model BillItem {
 
   @@index([houseId, month])
   @@index([houseId, month, type])
-  @@unique([houseId, imageHash])
+  @@index([houseId, imageHash])
 }
 
 model House {

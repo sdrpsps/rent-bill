@@ -21,9 +21,12 @@ The example configuration uses `qwen3.6-plus`, but the code should work if `QWEN
 
 ## Command: add
 
-Extract one bill screenshot and save it if confident.
+Extract one bill screenshot and save confident bill items. One screenshot may contain either one fee or multiple distinct fees. `--hint` is optional context, not a required manual category label.
+
+For multi-item screenshots, the vision layer may return receipt-level fields in a `shared` object, such as `sourceType`, `receiptDate`, `paymentDate`, and `chargeMonth`. The CLI merges those fields into each saved item before writing to SQLite and before printing stdout.
 
 ```bash
+pnpm bill add --house-id apt-001 --image ./data/uploads/property-receipt.jpg
 pnpm bill add --house-id apt-001 --image ./data/uploads/electricity.jpg --hint "6月电费"
 pnpm bill add --house-id apt-001 --image-url "https://example.com/electricity.jpg" --hint "6月电费"
 ```
@@ -62,14 +65,14 @@ Successful stdout:
 
 ## Command: delete
 
-Delete one stored bill item before re-testing image extraction. This removes the duplicate record so the next `add --image` call invokes the active vision provider again.
+Delete stored bill item(s) before re-testing image extraction. The `--id` form deletes one item. The `--house-id --image` form deletes all items imported from that local image hash so the next `add --image` call can re-test the active vision provider.
 
 ```bash
 pnpm bill delete --house-id apt-001 --image ./data/uploads/electricity.jpg
 pnpm bill delete --id clx...
 ```
 
-Use either `--id`, or both `--house-id` and `--image`. The image form hashes the local file and deletes only the item matching that house ID and image hash.
+Use either `--id`, or both `--house-id` and `--image`. The image form hashes the local file and deletes items matching that house ID and image hash.
 
 Successful stdout:
 
@@ -77,6 +80,7 @@ Successful stdout:
 {
   "ok": true,
   "deleted": true,
+  "deletedCount": 1,
   "billId": "clx..."
 }
 ```
@@ -87,7 +91,11 @@ Successful stdout:
 {
   "ok": true,
   "billId": "clx...",
-  "message": "已保存 2026-06 电费 ¥128.50",
+  "billIds": ["clx..."],
+  "savedCount": 1,
+  "duplicateCount": 0,
+  "reviewCount": 0,
+  "message": "已保存 1 项，跳过 0 项重复账单。",
   "bill": {
     "chargeMonth": "2026-06",
     "type": "electricity",
@@ -97,13 +105,37 @@ Successful stdout:
 }
 ```
 
+Multi-item successful stdout:
+
+```json
+{
+  "ok": true,
+  "billIds": ["clx-water", "clx-parking"],
+  "savedCount": 2,
+  "duplicateCount": 0,
+  "reviewCount": 0,
+  "bills": [
+    {
+      "type": "water",
+      "label": "水费",
+      "amount": 11.07
+    },
+    {
+      "type": "parking",
+      "label": "车位费",
+      "amount": 10
+    }
+  ]
+}
+```
+
 Needs review stdout:
 
 ```json
 {
   "ok": false,
   "needsReview": true,
-  "message": "账单金额或月份不确定，请人工确认。",
+  "message": "账单金额、月份或类型不确定，请人工确认。",
   "candidate": {
     "type": "electricity",
     "label": "电费",

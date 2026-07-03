@@ -4,7 +4,13 @@ import { extname } from "node:path";
 import { basename } from "node:path";
 import { promisify } from "node:util";
 import { z } from "zod";
-import { ExtractedBillSchema, type BillType, type ExtractedBill } from "../domain/schemas.js";
+import {
+  ExtractedBillBatchSchema,
+  ExtractedBillSchema,
+  type BillType,
+  type ExtractedBill,
+  type ExtractedBillBatch
+} from "../domain/schemas.js";
 import { parseYuanAmount } from "../domain/money.js";
 
 const readFileAsync = promisify(readFile);
@@ -27,6 +33,7 @@ export type VisionProviderInfo = {
 
 export type VisionProvider = VisionProviderInfo & {
   extractBillFromImage(input: ExtractBillInput): Promise<ExtractedBill>;
+  extractBillsFromImage(input: ExtractBillInput): Promise<ExtractedBillBatch>;
 };
 
 export type VisionProviderStatus = VisionProviderInfo & {
@@ -63,11 +70,17 @@ export function parseVisionProviderName(value: string): VisionProviderName {
 export function renderExtractionContext(input: {
   hint?: string;
   preferredMonth?: string;
-}): string {
+}, options: { multiple?: boolean } = {}): string {
   const context = [input.hint ? `User hint: ${input.hint}` : undefined, input.preferredMonth ? `Preferred month: ${input.preferredMonth}` : undefined]
     .filter(Boolean)
     .join("\n");
-  return context || "Extract the bill item from the image.";
+  if (context) {
+    return context;
+  }
+
+  return options.multiple
+    ? "Extract all bill items from the image. Use shared for fields that apply to the whole screenshot or receipt."
+    : "Extract the bill item from the image.";
 }
 
 export function parseExtractedBillJson(text: string, provider: VisionProviderName): ExtractedBill {
@@ -89,6 +102,35 @@ export function parseExtractedBillJson(text: string, provider: VisionProviderNam
   if (!result.success) {
     throw new VisionProviderError(
       "Vision provider output failed bill schema validation.",
+      "VISION_SCHEMA_VALIDATION_FAILED",
+      provider,
+      result.error.flatten()
+    );
+  }
+
+  return result.data;
+}
+
+export function parseExtractedBillBatchJson(text: string, provider: VisionProviderName): ExtractedBillBatch {
+  const jsonText = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch (error) {
+    throw new VisionProviderError(
+      "Vision provider returned invalid JSON.",
+      "VISION_JSON_PARSE_FAILED",
+      provider,
+      error instanceof Error ? error.message : String(error)
+    );
+  }
+
+  const normalized = Array.isArray(parsed) ? parsed : "items" in Object(parsed) ? parsed : { items: [parsed] };
+  const result = ExtractedBillBatchSchema.safeParse(normalized);
+  if (!result.success) {
+    throw new VisionProviderError(
+      "Vision provider output failed bill batch schema validation.",
       "VISION_SCHEMA_VALIDATION_FAILED",
       provider,
       result.error.flatten()
@@ -214,5 +256,9 @@ export class MockVisionProvider implements VisionProvider {
       needsReview,
       reviewReason: needsReview ? "mock extractor could not confidently infer type, month, or amount" : undefined
     });
+  }
+
+  async extractBillsFromImage(input: ExtractBillInput): Promise<ExtractedBillBatch> {
+    return { items: [await this.extractBillFromImage(input)] };
   }
 }

@@ -43,6 +43,8 @@ Use Qwen as the default screenshot understanding and structured extraction provi
 Vision extraction must:
 
 - Accept local JPEG/PNG/WEBP images.
+- Support both single-item extraction and multi-item extraction from one screenshot. A screenshot may contain one fee or several distinct fees.
+- For multi-item extraction, prefer a batch object with optional `shared` receipt-level fields plus `items`; merge shared fields into items locally while preserving backwards compatibility with single-item and `{ items }` outputs.
 - Prefer inline base64 image input for the local MVP.
 - Also support HTTP(S) image URLs for images already hosted on OSS or another URL that Bailian can fetch.
 - For Qwen, use the OpenAI-compatible Chat Completions API with image input as `image_url`; local files become data URLs and remote images stay as HTTP(S) URLs.
@@ -52,6 +54,7 @@ Vision extraction must:
 - Validate parsed output locally with Zod even if the provider was given the JSON Schema.
 - Never invent unavailable fields.
 - Set `needsReview: true` when type, month, or amount is uncertain.
+- Preserve backwards-compatible single-item behavior and JSON output fields where practical, even when the CLI internally handles extraction results as a list.
 
 The active provider must be configurable through `VISION_PROVIDER`, defaulting to `qwen`. Qwen settings use `QWEN_API_KEY`, `QWEN_BASE_URL`, and `QWEN_MODEL`; Gemini fallback uses `GEMINI_API_KEY` and `GEMINI_MODEL`. Do not hardcode a single Qwen model throughout the codebase.
 

@@ -1,7 +1,11 @@
 import OpenAI from "openai";
-import { getExtractedBillResponseFormat } from "../domain/extractedBillJsonSchema.js";
-import type { ExtractedBill } from "../domain/schemas.js";
 import {
+  getExtractedBillBatchResponseFormat,
+  getExtractedBillResponseFormat
+} from "../domain/extractedBillJsonSchema.js";
+import type { ExtractedBill, ExtractedBillBatch } from "../domain/schemas.js";
+import {
+  parseExtractedBillBatchJson,
   parseExtractedBillJson,
   resolveImageUrlForProvider,
   renderExtractionContext,
@@ -22,7 +26,9 @@ export type QwenChatClient = {
             | { type: "image_url"; image_url: { url: string } }
           >;
         }>;
-        response_format: ReturnType<typeof getExtractedBillResponseFormat>;
+        response_format:
+          | ReturnType<typeof getExtractedBillResponseFormat>
+          | ReturnType<typeof getExtractedBillBatchResponseFormat>;
         temperature: number;
         enable_thinking: false;
       }): Promise<{
@@ -84,7 +90,7 @@ export class QwenVisionProvider implements VisionProvider {
   async extractBillFromImage(input: ExtractBillInput): Promise<ExtractedBill> {
     const context = renderExtractionContext(input);
     const imageUrl = await resolveImageUrlForProvider(input);
-    const response = await this.createCompletion(context, imageUrl);
+    const response = await this.createCompletion(context, imageUrl, getExtractedBillResponseFormat());
 
     const content = response.choices[0]?.message?.content;
     if (!content) {
@@ -98,7 +104,28 @@ export class QwenVisionProvider implements VisionProvider {
     return parseExtractedBillJson(content, this.provider);
   }
 
-  private async createCompletion(context: string, imageUrl: string): Promise<{
+  async extractBillsFromImage(input: ExtractBillInput): Promise<ExtractedBillBatch> {
+    const context = renderExtractionContext(input, { multiple: true });
+    const imageUrl = await resolveImageUrlForProvider(input);
+    const response = await this.createCompletion(context, imageUrl, getExtractedBillBatchResponseFormat());
+
+    const content = response.choices[0]?.message?.content;
+    if (!content) {
+      throw new VisionProviderError(
+        "Qwen returned an empty extraction response.",
+        "VISION_EMPTY_RESPONSE",
+        this.provider
+      );
+    }
+
+    return parseExtractedBillBatchJson(content, this.provider);
+  }
+
+  private async createCompletion(
+    context: string,
+    imageUrl: string,
+    responseFormat: ReturnType<typeof getExtractedBillResponseFormat> | ReturnType<typeof getExtractedBillBatchResponseFormat>
+  ): Promise<{
     choices: Array<{
       message?: {
         content?: string | null;
@@ -117,7 +144,7 @@ export class QwenVisionProvider implements VisionProvider {
             ]
           }
         ],
-        response_format: getExtractedBillResponseFormat(),
+        response_format: responseFormat,
         temperature: 0,
         enable_thinking: false
       });

@@ -30,6 +30,19 @@ export const MonthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "month mu
 export const DateSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-\d{2}$/, "date must be YYYY-MM-DD");
 export const CurrencySchema = z.literal("CNY");
 
+function blankStringToUndefined(value: unknown): unknown {
+  return typeof value === "string" && value.trim() === "" ? undefined : value;
+}
+
+const OptionalMonthSchema = z.preprocess(blankStringToUndefined, MonthSchema.optional());
+const OptionalDateSchema = z.preprocess(blankStringToUndefined, DateSchema.optional());
+const OptionalSourceTypeSchema = z.preprocess(blankStringToUndefined, SourceTypeSchema.optional());
+const OptionalNonEmptyStringSchema = z.preprocess(
+  blankStringToUndefined,
+  z.string().trim().min(1).optional()
+);
+const OptionalStringSchema = z.preprocess(blankStringToUndefined, z.string().optional());
+
 export const AmountSchema = z
   .number()
   .nonnegative()
@@ -40,11 +53,11 @@ export const BillComponentSchema = z.object({
   label: z.string().trim().min(1),
   amount: AmountSchema,
   currency: CurrencySchema.default("CNY"),
-  billingMonth: MonthSchema.optional(),
-  servicePeriodStart: DateSchema.optional(),
-  servicePeriodEnd: DateSchema.optional(),
-  usage: z.string().trim().min(1).optional(),
-  note: z.string().trim().min(1).optional()
+  billingMonth: OptionalMonthSchema,
+  servicePeriodStart: OptionalDateSchema,
+  servicePeriodEnd: OptionalDateSchema,
+  usage: OptionalNonEmptyStringSchema,
+  note: OptionalNonEmptyStringSchema
 }).strict();
 
 export type BillComponent = z.infer<typeof BillComponentSchema>;
@@ -54,31 +67,54 @@ export const ExtractedBillSchema = z.object({
   label: z.string().trim().min(1),
   amount: AmountSchema,
   currency: CurrencySchema.default("CNY"),
-  month: MonthSchema.optional(),
-  billingMonth: MonthSchema.optional(),
-  chargeMonth: MonthSchema.optional(),
-  rentBillingMonth: MonthSchema.optional(),
-  servicePeriodStart: DateSchema.optional(),
-  servicePeriodEnd: DateSchema.optional(),
-  sourceType: SourceTypeSchema.optional(),
-  sourceName: z.string().trim().min(1).optional(),
-  source: z.string().trim().min(1).optional(),
-  usage: z.string().trim().min(1).optional(),
-  usageText: z.string().trim().min(1).optional(),
-  statementDate: DateSchema.optional(),
-  receiptDate: DateSchema.optional(),
-  dueDate: DateSchema.optional(),
-  paidDate: DateSchema.optional(),
-  paymentDate: DateSchema.optional(),
+  month: OptionalMonthSchema,
+  billingMonth: OptionalMonthSchema,
+  chargeMonth: OptionalMonthSchema,
+  rentBillingMonth: OptionalMonthSchema,
+  servicePeriodStart: OptionalDateSchema,
+  servicePeriodEnd: OptionalDateSchema,
+  sourceType: OptionalSourceTypeSchema,
+  sourceName: OptionalNonEmptyStringSchema,
+  source: OptionalNonEmptyStringSchema,
+  usage: OptionalNonEmptyStringSchema,
+  usageText: OptionalNonEmptyStringSchema,
+  statementDate: OptionalDateSchema,
+  receiptDate: OptionalDateSchema,
+  dueDate: OptionalDateSchema,
+  paidDate: OptionalDateSchema,
+  paymentDate: OptionalDateSchema,
   components: z.array(BillComponentSchema).optional(),
-  note: z.string().trim().min(1).optional(),
-  rawText: z.string().optional(),
+  note: OptionalNonEmptyStringSchema,
+  rawText: OptionalStringSchema,
   confidence: z.number().min(0).max(1),
   needsReview: z.boolean(),
-  reviewReason: z.string().trim().min(1).optional()
+  reviewReason: OptionalNonEmptyStringSchema
 }).strict();
 
 export type ExtractedBill = z.infer<typeof ExtractedBillSchema>;
+
+export const ExtractedBillSharedFieldsSchema = z.object({
+  month: OptionalMonthSchema,
+  chargeMonth: OptionalMonthSchema,
+  sourceType: OptionalSourceTypeSchema,
+  sourceName: OptionalNonEmptyStringSchema,
+  source: OptionalNonEmptyStringSchema,
+  statementDate: OptionalDateSchema,
+  receiptDate: OptionalDateSchema,
+  dueDate: OptionalDateSchema,
+  paidDate: OptionalDateSchema,
+  paymentDate: OptionalDateSchema,
+  rawText: OptionalStringSchema
+}).strict();
+
+export type ExtractedBillSharedFields = z.infer<typeof ExtractedBillSharedFieldsSchema>;
+
+export const ExtractedBillBatchSchema = z.object({
+  shared: ExtractedBillSharedFieldsSchema.optional(),
+  items: z.array(ExtractedBillSchema).min(1)
+}).strict();
+
+export type ExtractedBillBatch = z.infer<typeof ExtractedBillBatchSchema>;
 
 export const BillItemSchema = z.object({
   id: z.string(),

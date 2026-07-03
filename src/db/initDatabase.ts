@@ -30,6 +30,11 @@ async function ensureAmountColumn(): Promise<void> {
   }
 }
 
+async function ensureImageHashAllowsMultipleItems(): Promise<void> {
+  await prisma.$executeRawUnsafe('DROP INDEX IF EXISTS "BillItem_houseId_imageHash_key"');
+  await prisma.$executeRawUnsafe('CREATE INDEX IF NOT EXISTS "BillItem_houseId_imageHash_idx" ON "BillItem"("houseId", "imageHash")');
+}
+
 async function main(): Promise<void> {
   for (const statement of readMigrationSql()) {
     try {
@@ -43,6 +48,7 @@ async function main(): Promise<void> {
   }
 
   await ensureAmountColumn();
+  await ensureImageHashAllowsMultipleItems();
 
   process.stdout.write(JSON.stringify({ ok: true, databaseUrl: process.env.DATABASE_URL }, null, 2));
   process.stdout.write("\n");

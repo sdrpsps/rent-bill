@@ -52,9 +52,11 @@ model BillItem {
 
   @@index([houseId, month])
   @@index([houseId, month, type])
-  @@unique([houseId, imageHash])
+  @@index([houseId, imageHash])
 }
 ```
+
+`imageHash` is indexed but not unique because one screenshot can contain multiple distinct fee items. Duplicate imports should be detected at the bill-item level, not by blocking every second row from the same image.
 
 ## Types
 

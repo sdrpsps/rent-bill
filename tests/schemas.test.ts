@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ExtractedBillSchema, MonthlyBillSummarySchema } from "../src/domain/schemas.js";
+import { ExtractedBillBatchSchema, ExtractedBillSchema, MonthlyBillSummarySchema } from "../src/domain/schemas.js";
 
 describe("zod schemas", () => {
   it("validates yuan-based extracted bill output", () => {
@@ -16,6 +16,33 @@ describe("zod schemas", () => {
     });
 
     expect(bill.amount).toBe(35.7);
+  });
+
+  it("validates a multi-item extracted bill batch", () => {
+    const batch = ExtractedBillBatchSchema.parse({
+      items: [
+        {
+          type: "water",
+          label: "水费",
+          chargeMonth: "2026-06",
+          amount: 11.07,
+          currency: "CNY",
+          confidence: 0.92,
+          needsReview: false
+        },
+        {
+          type: "parking",
+          label: "车位费",
+          chargeMonth: "2026-06",
+          amount: 10,
+          currency: "CNY",
+          confidence: 0.9,
+          needsReview: false
+        }
+      ]
+    });
+
+    expect(batch.items).toHaveLength(2);
   });
 
   it("rejects legacy cents fields", () => {

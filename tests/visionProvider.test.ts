@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  parseExtractedBillBatchJson,
   parseExtractedBillJson,
   renderExtractionContext,
   VisionProviderError
@@ -29,10 +30,105 @@ describe("vision provider JSON parsing", () => {
     );
   });
 
-  it("rejects an items wrapper because it is not the output schema", () => {
-    expect(() =>
-      parseExtractedBillJson(JSON.stringify({ items: [extractedBill] }), "gemini")
-    ).toThrow(VisionProviderError);
+  it("parses a single extracted bill object as a one-item batch", () => {
+    const result = parseExtractedBillBatchJson(JSON.stringify(extractedBill), "gemini");
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]?.type).toBe("electricity");
+  });
+
+  it("parses an items wrapper for multi-item screenshots", () => {
+    const result = parseExtractedBillBatchJson(
+      JSON.stringify({
+        items: [
+          extractedBill,
+          {
+            ...extractedBill,
+            type: "water",
+            label: "水费",
+            amount: 11.07
+          }
+        ]
+      }),
+      "gemini"
+    );
+
+    expect(result.items.map(item => item.type)).toEqual(["electricity", "water"]);
+  });
+
+  it("parses shared receipt fields in a batch wrapper", () => {
+    const result = parseExtractedBillBatchJson(
+      JSON.stringify({
+        shared: {
+          sourceType: "property_receipt",
+          receiptDate: "2026-05-06",
+          paymentDate: "2026-05-06"
+        },
+        items: [
+          {
+            ...extractedBill,
+            type: "water",
+            label: "水费",
+            amount: 11.07,
+            chargeMonth: "2026-05"
+          }
+        ]
+      }),
+      "gemini"
+    );
+
+    expect(result.shared).toMatchObject({
+      sourceType: "property_receipt",
+      receiptDate: "2026-05-06",
+      paymentDate: "2026-05-06"
+    });
+    expect(result.items[0]?.type).toBe("water");
+  });
+
+  it("drops blank optional strings from provider batch output", () => {
+    const result = parseExtractedBillBatchJson(
+      JSON.stringify({
+        items: [
+          {
+            ...extractedBill,
+            billingMonth: "",
+            sourceName: "",
+            source: "",
+            usage: "",
+            usageText: "",
+            statementDate: "",
+            note: "",
+            rawText: "",
+            reviewReason: "",
+            components: [
+              {
+                label: "基础费用",
+                amount: 35.7,
+                currency: "CNY",
+                billingMonth: "",
+                usage: "",
+                note: ""
+              }
+            ]
+          }
+        ]
+      }),
+      "gemini"
+    );
+
+    expect(result.items[0]).toMatchObject({
+      type: "electricity",
+      label: "电费"
+    });
+    expect(result.items[0]?.sourceName).toBeUndefined();
+    expect(result.items[0]?.statementDate).toBeUndefined();
+    expect(result.items[0]?.components?.[0]?.usage).toBeUndefined();
+  });
+
+  it("rejects a top-level array for batch extraction because the response schema uses an object wrapper", () => {
+    expect(() => parseExtractedBillBatchJson(JSON.stringify([extractedBill]), "gemini")).toThrow(
+      VisionProviderError
+    );
   });
 
   it("rejects provider-specific aliases instead of normalizing them", () => {
@@ -112,6 +208,9 @@ describe("vision provider JSON parsing", () => {
   it("renders only extraction context, not schema instructions", () => {
     expect(renderExtractionContext({ hint: "5月燃气费", preferredMonth: "2026-05" })).toBe(
       "User hint: 5月燃气费\nPreferred month: 2026-05"
+    );
+    expect(renderExtractionContext({}, { multiple: true })).toBe(
+      "Extract all bill items from the image. Use shared for fields that apply to the whole screenshot or receipt."
     );
   });
 });

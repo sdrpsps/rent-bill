@@ -43,6 +43,7 @@ cp .env.example .env
 pnpm prisma:generate
 pnpm db:init
 pnpm bill provider-info
+pnpm bill add --house-id apt-001 --image ./data/uploads/property-receipt.jpg
 pnpm bill add --house-id apt-001 --image ./data/uploads/electricity.jpg --hint "6月电费"
 pnpm bill add --house-id apt-001 --image-url "https://example.com/electricity.jpg" --hint "6月电费"
 pnpm bill delete --house-id apt-001 --image ./data/uploads/electricity.jpg
@@ -50,9 +51,9 @@ pnpm bill add-manual --house-id apt-001 --month 2026-06 --type rent --label 房�
 pnpm bill render --house-id apt-001 --house-name "Apt 302" --month 2026-06
 ```
 
-`--image` reads a local JPEG/PNG/WEBP file and sends it to Qwen as a base64 data URL. `--image-url` passes an HTTP(S) image URL through to Qwen. Use local files for private local testing or WeChat-style uploads; use image URLs when the file is already hosted on OSS or another URL that Bailian can fetch.
+`bill add` can extract one fee or several distinct fees from the same screenshot. `--hint` is optional context, not a required manual category label. `--image` reads a local JPEG/PNG/WEBP file and sends it to Qwen as a base64 data URL. `--image-url` passes an HTTP(S) image URL through to Qwen. Use local files for private local testing or WeChat-style uploads; use image URLs when the file is already hosted on OSS or another URL that Bailian can fetch.
 
-Use `pnpm bill delete --house-id <id> --image <path>` to remove a local-image bill before re-testing extraction. It deletes only the item with the matching house ID and image hash.
+Use `pnpm bill delete --house-id <id> --image <path>` to remove local-image bills before re-testing extraction. It deletes all items imported from the matching house ID and image hash.
 
 `pnpm db:init` applies the MVP SQLite schema from `prisma/migrations` and is safe to run more than once. Prisma schema and migration files are still included for future Prisma workflows.
 
