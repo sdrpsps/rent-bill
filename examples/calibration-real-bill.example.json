@@ -1,0 +1,79 @@
+{
+  "houseId": "calibration-house",
+  "houseName": "Calibration House",
+  "month": "2026-06",
+  "chargeMonth": "2026-06",
+  "rentBillingMonth": "2026-05",
+  "title": "2026年6月收款账单",
+  "currency": "CNY",
+  "items": [
+    {
+      "type": "water",
+      "label": "水费",
+      "amount": 11.07,
+      "currency": "CNY",
+      "sourceType": "property_receipt"
+    },
+    {
+      "type": "parking",
+      "label": "车位费",
+      "amount": 10,
+      "currency": "CNY",
+      "sourceType": "property_receipt"
+    },
+    {
+      "type": "property_management",
+      "label": "物业管理费",
+      "amount": 313,
+      "currency": "CNY",
+      "servicePeriodStart": "2026-04-01",
+      "servicePeriodEnd": "2026-05-31",
+      "sourceType": "property_receipt"
+    },
+    {
+      "type": "electricity",
+      "label": "电费",
+      "amount": 35.7,
+      "currency": "CNY",
+      "servicePeriodStart": "2026-04-01",
+      "servicePeriodEnd": "2026-04-30",
+      "usage": "59.61千瓦时",
+      "sourceType": "electricity_app"
+    },
+    {
+      "type": "gas",
+      "label": "燃气费",
+      "amount": 16.32,
+      "currency": "CNY",
+      "sourceType": "gas_app",
+      "components": [
+        {
+          "label": "2026-04燃气费",
+          "amount": 10.2,
+          "currency": "CNY",
+          "servicePeriodStart": "2026-03-10",
+          "servicePeriodEnd": "2026-04-11",
+          "usage": "3m³"
+        },
+        {
+          "label": "2026-05燃气费",
+          "amount": 6.12,
+          "currency": "CNY",
+          "servicePeriodStart": "2026-04-11",
+          "servicePeriodEnd": "2026-05-10",
+          "usage": "1.8m³"
+        }
+      ]
+    },
+    {
+      "type": "rent",
+      "label": "5月房租",
+      "amount": 1500,
+      "currency": "CNY",
+      "billingMonth": "2026-05",
+      "sourceType": "manual"
+    }
+  ],
+  "totalAmount": 1886.09,
+  "generatedAt": "2026-06-30T12:00:00.000Z"
+}

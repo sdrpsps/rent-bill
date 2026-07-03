@@ -1,0 +1,13 @@
+ALTER TABLE "BillItem" ADD COLUMN "billingMonth" TEXT;
+ALTER TABLE "BillItem" ADD COLUMN "chargeMonth" TEXT;
+ALTER TABLE "BillItem" ADD COLUMN "rentBillingMonth" TEXT;
+ALTER TABLE "BillItem" ADD COLUMN "servicePeriodStart" TEXT;
+ALTER TABLE "BillItem" ADD COLUMN "servicePeriodEnd" TEXT;
+ALTER TABLE "BillItem" ADD COLUMN "sourceType" TEXT;
+ALTER TABLE "BillItem" ADD COLUMN "sourceName" TEXT;
+ALTER TABLE "BillItem" ADD COLUMN "usage" TEXT;
+ALTER TABLE "BillItem" ADD COLUMN "statementDate" TEXT;
+ALTER TABLE "BillItem" ADD COLUMN "receiptDate" TEXT;
+ALTER TABLE "BillItem" ADD COLUMN "paymentDate" TEXT;
+ALTER TABLE "BillItem" ADD COLUMN "componentsJson" TEXT;
+ALTER TABLE "BillItem" ADD COLUMN "note" TEXT;

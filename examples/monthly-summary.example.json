@@ -1,0 +1,50 @@
+{
+  "houseId": "apt-001",
+  "houseName": "Apt 302",
+  "month": "2026-06",
+  "chargeMonth": "2026-06",
+  "rentBillingMonth": "2026-05",
+  "title": "2026年6月收款账单",
+  "currency": "CNY",
+  "items": [
+    {
+      "id": "manual-rent",
+      "type": "rent",
+      "label": "5月房租",
+      "amount": 3200,
+      "currency": "CNY",
+      "billingMonth": "2026-05",
+      "sourceType": "manual"
+    },
+    {
+      "id": "electricity-001",
+      "type": "electricity",
+      "label": "电费",
+      "amount": 128.5,
+      "currency": "CNY",
+      "sourceName": "国家电网",
+      "sourceType": "electricity_app",
+      "usage": "156 kWh"
+    },
+    {
+      "id": "water-001",
+      "type": "water",
+      "label": "水费",
+      "amount": 43.2,
+      "currency": "CNY",
+      "sourceName": "生活缴费",
+      "sourceType": "water_app"
+    },
+    {
+      "id": "gas-001",
+      "type": "gas",
+      "label": "燃气费",
+      "amount": 58,
+      "currency": "CNY",
+      "sourceName": "燃气账单",
+      "sourceType": "gas_app"
+    }
+  ],
+  "totalAmount": 3429.7,
+  "generatedAt": "2026-07-03T12:00:00.000Z"
+}

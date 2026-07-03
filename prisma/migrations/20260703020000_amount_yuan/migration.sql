@@ -1,0 +1,6 @@
+-- Historical compatibility note:
+-- Older local MVP databases may have been created with an amountCents column.
+-- The idempotent src/db/initDatabase.ts script checks for the public RMB yuan
+-- amount column and adds it when missing. Keep this Prisma migration file as a
+-- no-op so a fresh Prisma migration sequence does not attempt to add amount
+-- twice after the initial schema creates it.

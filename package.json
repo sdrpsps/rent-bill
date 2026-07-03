@@ -1,0 +1,34 @@
+{
+  "name": "rent-bill-image-generator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --import tsx src/index.ts",
+    "bill": "node --import tsx src/index.ts",
+    "db:init": "node --import tsx src/db/initDatabase.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prisma:generate": "mkdir -p data && DATABASE_URL=${DATABASE_URL:-file:$PWD/data/rent-bill.db} prisma generate",
+    "prisma:migrate": "mkdir -p data && DATABASE_URL=${DATABASE_URL:-file:$PWD/data/rent-bill.db} prisma migrate dev",
+    "prisma:push": "mkdir -p data && DATABASE_URL=${DATABASE_URL:-file:$PWD/data/rent-bill.db} prisma db push",
+    "install:browsers": "playwright install chromium"
+  },
+  "dependencies": {
+    "@google/genai": "^1.8.0",
+    "@prisma/client": "^5.22.0",
+    "commander": "^12.1.0",
+    "dotenv": "^16.4.7",
+    "handlebars": "^4.7.8",
+    "openai": "^4.77.0",
+    "playwright": "^1.49.1",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "prisma": "^5.22.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

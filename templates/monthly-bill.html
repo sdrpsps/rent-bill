@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{displayTitle}}</title>
+  <style>{{{css}}}</style>
+</head>
+<body>
+  <main class="bill-card">
+    <header class="header">
+      <div>
+        <p class="eyebrow">RENTAL BILL</p>
+        <h1>{{displayTitle}}</h1>
+        <p class="house-name">{{houseName}}</p>
+      </div>
+      <div class="status-pill">已汇总</div>
+    </header>
+
+    <section class="total-box">
+      <p>本月合计</p>
+      <strong>{{totalFormatted}}</strong>
+    </section>
+
+    <section class="items">
+      {{#each items}}
+      <div class="item-row">
+        <div class="item-main">
+          <div class="item-label">{{label}}</div>
+          {{#each metaLines}}<div class="item-meta">{{this}}</div>{{/each}}
+        </div>
+        <div class="item-amount">{{amountWithComponents}}</div>
+      </div>
+      {{/each}}
+    </section>
+
+    {{#if notes.length}}
+    <section class="notes">
+      {{#each notes}}
+      <p>{{this}}</p>
+      {{/each}}
+    </section>
+    {{/if}}
+
+    <footer class="footer">
+      <p>由账单截图自动识别生成，请核对金额后使用。</p>
+      <p>{{generatedDate}}</p>
+    </footer>
+  </main>
+</body>
+</html>

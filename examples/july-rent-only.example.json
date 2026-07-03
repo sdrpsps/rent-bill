@@ -1,0 +1,21 @@
+{
+  "houseId": "calibration-house",
+  "houseName": "Calibration House",
+  "month": "2026-07",
+  "chargeMonth": "2026-07",
+  "rentBillingMonth": "2026-06",
+  "title": "2026年7月收款账单",
+  "currency": "CNY",
+  "items": [
+    {
+      "type": "rent",
+      "label": "6月房租",
+      "amount": 1500,
+      "currency": "CNY",
+      "billingMonth": "2026-06",
+      "sourceType": "manual"
+    }
+  ],
+  "totalAmount": 1500,
+  "generatedAt": "2026-07-31T12:00:00.000Z"
+}

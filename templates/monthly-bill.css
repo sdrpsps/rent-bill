@@ -1,0 +1,141 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  width: 1080px;
+  min-height: 1600px;
+  background: #eef1f4;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #172026;
+}
+
+.bill-card {
+  width: 920px;
+  margin: 80px auto;
+  padding: 56px;
+  background: #ffffff;
+  border: 1px solid #d9e1e7;
+  border-radius: 8px;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.08);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 32px;
+}
+
+.eyebrow {
+  margin: 0 0 12px;
+  color: #607080;
+  font-size: 22px;
+  letter-spacing: 0;
+  font-weight: 700;
+}
+
+h1 {
+  margin: 0;
+  font-size: 56px;
+  line-height: 1.12;
+}
+
+.house-name {
+  margin: 18px 0 0;
+  font-size: 28px;
+  color: #52616d;
+}
+
+.status-pill {
+  flex: 0 0 auto;
+  padding: 14px 22px;
+  border-radius: 8px;
+  background: #dff3e8;
+  color: #17643f;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.total-box {
+  margin-top: 56px;
+  padding: 42px;
+  border-radius: 8px;
+  background: #172026;
+  color: #ffffff;
+}
+
+.total-box p {
+  margin: 0 0 12px;
+  font-size: 28px;
+  color: rgba(255, 255, 255, 0.74);
+}
+
+.total-box strong {
+  display: block;
+  font-size: 82px;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.items {
+  margin-top: 42px;
+}
+
+.item-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 32px;
+  padding: 30px 0;
+  border-bottom: 1px solid #dfe6ec;
+}
+
+.item-label {
+  font-size: 34px;
+  font-weight: 800;
+}
+
+.item-meta {
+  margin-top: 8px;
+  font-size: 22px;
+  color: #697987;
+}
+
+.item-amount {
+  flex: 0 0 auto;
+  max-width: 420px;
+  text-align: right;
+  font-size: 34px;
+  font-weight: 900;
+}
+
+.notes {
+  margin-top: 36px;
+  padding: 24px 28px;
+  border-radius: 8px;
+  background: #f4f7f9;
+  color: #52616d;
+  font-size: 22px;
+  line-height: 1.45;
+}
+
+.notes p {
+  margin: 0;
+}
+
+.notes p + p {
+  margin-top: 10px;
+}
+
+.footer {
+  margin-top: 48px;
+  color: #607080;
+  font-size: 22px;
+  line-height: 1.5;
+}
+
+.footer p {
+  margin: 8px 0 0;
+}

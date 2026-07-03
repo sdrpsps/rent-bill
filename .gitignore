@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+
+# Local user data
+data/uploads/
+data/output/
+data/*.db
+data/*.db-journal
+data/*.sqlite
+
+# OS/editor
+.DS_Store
+.vscode/
+.idea/

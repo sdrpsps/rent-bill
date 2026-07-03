@@ -1,0 +1,54 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model BillItem {
+  id           String   @id @default(cuid())
+  houseId      String
+  month        String
+  billingMonth String?
+  chargeMonth  String?
+  rentBillingMonth String?
+  servicePeriodStart String?
+  servicePeriodEnd   String?
+  type         String
+  label        String
+  amount       Float
+  currency     String   @default("CNY")
+  source       String?
+  sourceType   String?
+  sourceName   String?
+  usage        String?
+  usageText    String?
+  statementDate String?
+  receiptDate  String?
+  dueDate      String?
+  paidDate     String?
+  paymentDate  String?
+  componentsJson String?
+  note         String?
+  imagePath    String?
+  imageHash    String?
+  rawText      String?
+  confidence   Float?
+  needsReview  Boolean  @default(false)
+  reviewReason String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([houseId, month])
+  @@index([houseId, month, type])
+  @@unique([houseId, imageHash])
+}
+
+model House {
+  id          String   @id
+  displayName String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
