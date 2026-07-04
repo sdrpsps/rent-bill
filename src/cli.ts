@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { Command } from "commander";
+import { Command, CommanderError } from "commander";
 import { hashFile } from "./domain/hash.js";
 import { formatCny, parseYuanAmount } from "./domain/money.js";
 import { assertMonth } from "./domain/date.js";
@@ -405,6 +405,10 @@ export async function runCli(argv: string[]): Promise<void> {
   try {
     await program.parseAsync(argv, { from: "user" });
   } catch (error) {
+    if (error instanceof CommanderError && error.exitCode === 0) {
+      return;
+    }
+
     printJson(toJsonFailure(error));
     process.exitCode = 1;
   }

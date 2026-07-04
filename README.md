@@ -60,8 +60,7 @@ Use `pnpm bill delete --house-id <id> --image <path>` to remove local-image bill
 ## Folder Contents
 
 - `AGENTS.md`: Codex project instructions.
-- `docs/`: architecture, implementation plan, CLI contract, and validation checklist.
+- `docs/`: current MVP notes and verification commands.
 - `schemas/`: JSON schemas used as provider output contracts and local validation references.
 - `templates/`: starter HTML/CSS bill card template.
 - `examples/`: example JSON payloads, including the real calibration case.
-- `codex-tasks/`: phased prompts you can feed to Codex.
