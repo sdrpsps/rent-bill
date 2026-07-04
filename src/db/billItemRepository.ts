@@ -1,4 +1,4 @@
-import type { BillItem as PrismaBillItem } from "@prisma/client";
+import type { BillItem as PrismaBillItem } from "../../prisma/generated/index.js";
 import { prisma } from "./prisma.js";
 import {
   BillComponentSchema,

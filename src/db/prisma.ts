@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { PrismaClient } from "@prisma/client";
+import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaClient } from "../../prisma/generated/index.js";
 import { getConfig } from "../config.js";
 
 function ensureDatabaseDirectory(): void {
@@ -17,7 +18,9 @@ function ensureDatabaseDirectory(): void {
 
 ensureDatabaseDirectory();
 
-export const prisma = new PrismaClient();
+export const prisma = new PrismaClient({
+  adapter: new PrismaBetterSqlite3({ url: getConfig().databaseUrl })
+});
 
 export async function disconnectPrisma(): Promise<void> {
   await prisma.$disconnect();
